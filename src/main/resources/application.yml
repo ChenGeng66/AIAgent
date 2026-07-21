@@ -3,6 +3,10 @@ spring:
     name: g-ai-agent
   profiles:
     active: local
+  data:
+    redis:
+      host: 192.168.100.128
+      port: 6379
 
 server:
   port: 8123

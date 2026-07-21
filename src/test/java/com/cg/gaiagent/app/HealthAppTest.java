@@ -7,27 +7,34 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 @SpringBootTest
-class LoveAppTest {
+class HealthAppTest {
 
     @Resource
-    private LoveApp loveApp;
+    private HealthApp healthApp;
 
     @Test
     void testChat() {
         String chatId = UUID.randomUUID().toString();
         //第一轮
         String message =  "你好，我是帅哥";
-        String answer = loveApp.doChat(message,chatId);
+        String answer = healthApp.doChat(message, chatId, "test01");
         //第二轮
         message = "早上怎么吃才比较健康";
-        answer = loveApp.doChat(message,chatId);
+        answer = healthApp.doChat(message, chatId, "test01");
         Assertions.assertNotNull(answer);
         //第三轮
         message = "我叫什么来着，刚才和你说过了";
-        answer = loveApp.doChat(message,chatId);
+        answer = healthApp.doChat(message, chatId, "test01");
         Assertions.assertNotNull(answer);
     }
+
+    @Test
+    void doChatWithReport() {
+        String chatId = UUID.randomUUID().toString();
+        String message =  "你好，我是帅哥,我现在169斤，想减脂，但是我不知道三餐要怎么吃";
+        HealthApp.HealthReport healthReport = healthApp.doChatWithReport(message, chatId, "test01");
+        Assertions.assertNotNull(healthReport);
+    }
+
 }
