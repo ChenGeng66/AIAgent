@@ -1,23 +1,26 @@
 package com.cg.gaiagent.chatmemory;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.esotericsoftware.kryo.Kryo;
+import com.esotericsoftware.kryo.io.Input;
+import com.esotericsoftware.kryo.io.Output;
 import lombok.extern.slf4j.Slf4j;
+import org.objenesis.strategy.StdInstantiatorStrategy;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 
 /**
- * 基于 Redis 持久化的对话记忆
+ * 基于 Redis 持久化的对话记忆（Kryo 二进制序列化）
  * <p>
  * Key:   chat:memory:{conversationId}
- * Value: JSON 数组
+ * Value: Base64(Kryo 序列化后的字节数组)
  * TTL:   7 天自动过期
  */
 @Slf4j
@@ -26,13 +29,17 @@ public class RedisChatMemory implements ChatMemory {
     private static final String KEY_PREFIX = "chat:memory:";
     private static final Duration TTL = Duration.ofDays(7);
 
+    private static final Kryo kryo = new Kryo();
+
+    static {
+        kryo.setRegistrationRequired(false);
+        kryo.setInstantiatorStrategy(new StdInstantiatorStrategy());
+    }
+
     private final StringRedisTemplate redisTemplate;
-    private final ObjectMapper objectMapper;
 
     public RedisChatMemory(StringRedisTemplate redisTemplate) {
         this.redisTemplate = redisTemplate;
-        this.objectMapper = new ObjectMapper();
-        this.objectMapper.registerModule(new JavaTimeModule());
     }
 
     @Override
@@ -58,15 +65,19 @@ public class RedisChatMemory implements ChatMemory {
 
     // ==================== 内部方法 ====================
 
+    @SuppressWarnings("unchecked")
     private List<Message> getOrCreateConversation(String conversationId) {
         String key = KEY_PREFIX + conversationId;
-        String json = redisTemplate.opsForValue().get(key);
-        if (json == null || json.isEmpty()) {
+        String base64 = redisTemplate.opsForValue().get(key);
+        if (base64 == null || base64.isEmpty()) {
             return new ArrayList<>();
         }
         try {
-            return objectMapper.readValue(json, new TypeReference<List<Message>>() {});
-        } catch (JsonProcessingException e) {
+            byte[] data = Base64.getDecoder().decode(base64);
+            try (Input input = new Input(new ByteArrayInputStream(data))) {
+                return (List<Message>) kryo.readObject(input, ArrayList.class);
+            }
+        } catch (Exception e) {
             log.warn("反序列化对话记忆失败: conversationId={}", conversationId, e);
             return new ArrayList<>();
         }
@@ -75,10 +86,14 @@ public class RedisChatMemory implements ChatMemory {
     private void saveConversation(String conversationId, List<Message> messages) {
         String key = KEY_PREFIX + conversationId;
         try {
-            String json = objectMapper.writeValueAsString(messages);
-            redisTemplate.opsForValue().set(key, json, TTL);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            try (Output output = new Output(baos)) {
+                kryo.writeObject(output, messages);
+            }
+            String base64 = Base64.getEncoder().encodeToString(baos.toByteArray());
+            redisTemplate.opsForValue().set(key, base64, TTL);
             log.debug("保存对话记忆: conversationId={}, messageCount={}", conversationId, messages.size());
-        } catch (JsonProcessingException e) {
+        } catch (Exception e) {
             log.error("序列化对话记忆失败: conversationId={}", conversationId, e);
         }
     }

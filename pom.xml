@@ -84,6 +84,20 @@
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 
+        <!-- Spring AI Markdown 文档读取器 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-markdown-document-reader</artifactId>
+            <version>1.0.0-M6</version>
+        </dependency>
+
+        <!-- Spring AI 向量存储 Advisor（RAG 检索增强） -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-advisors-vector-store</artifactId>
+            <version>1.0.0-M6</version>
+        </dependency>
+
         <!-- 显式声明版本，修复 spring-ai-core 引入的 victools 版本冲突 -->
         <dependency>
             <groupId>com.github.victools</groupId>

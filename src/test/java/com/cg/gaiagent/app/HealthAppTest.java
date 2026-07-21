@@ -37,4 +37,11 @@ class HealthAppTest {
         Assertions.assertNotNull(healthReport);
     }
 
+    @Test
+    void doChatWithRag() {
+        String chatId = UUID.randomUUID().toString();
+        String message = "减脂期间早餐应该怎么吃？";
+        String answer = healthApp.doChatWithRag(message, chatId, "test01");
+        Assertions.assertNotNull(answer);
+    }
 }

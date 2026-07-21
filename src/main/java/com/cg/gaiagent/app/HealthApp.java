@@ -2,12 +2,15 @@ package com.cg.gaiagent.app;
 
 import com.cg.gaiagent.advisor.MyLoggerAdvisor;
 import com.cg.gaiagent.chatmemory.RedisChatMemory;
+import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
+import org.springframework.ai.chat.client.advisor.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -129,4 +132,39 @@ public class HealthApp {
             return true; // Redis 不可用时不阻塞业务
         }
     }
+
+
+    //AI健康知识库问答功能
+
+    @Resource
+    private VectorStore loveAppVectorStore;
+
+
+    /**
+     * 和RAG 知识库进行对话
+     * @param message
+     * @param chatId
+     * @return
+     */
+    public String doChatWithRag(String message, String chatId, String userId) {
+        // 前置权限校验
+        if (!checkPermission(userId)) {
+            return "抱歉，您暂无权限使用此功能，请联系管理员开通权限。";
+        }
+
+        ChatResponse chatResponse = chatClient
+                .prompt()
+                .system(SYSTEM_PROMPT + "回答规则：优先根据知识库内容直接给出具体可操作的建议，不要反复追问用户情况。除非知识库完全无法覆盖用户的问题或信息确实不足以给出建议，否则直接回答。")
+                .user(message)
+                .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, chatId)
+                        .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10))
+                // 应用知识库问答
+                .advisors(new QuestionAnswerAdvisor(loveAppVectorStore))
+                .call()
+                .chatResponse();
+        String content = chatResponse.getResult().getOutput().getText();
+        log.info("content: {}", content);
+        return content;
+    }
+
 }
