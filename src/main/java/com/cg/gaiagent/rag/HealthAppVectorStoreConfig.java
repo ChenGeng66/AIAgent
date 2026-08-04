@@ -21,14 +21,20 @@ public class HealthAppVectorStoreConfig {
     @Resource
     private HealthAppDocumentLoader healthAppDocumentLoader;
 
+    @Resource
+    private MyKeywordEnrich myKeywordEnrich;
+
     @Bean
     VectorStore healthAppVectorStore(EmbeddingModel dashsopeEmbeddingModel) {
         // 初始化向量数据库
         SimpleVectorStore simpleVectorStore = SimpleVectorStore.builder(dashsopeEmbeddingModel).build();
         // 加载文档
         List<Document> documentList = healthAppDocumentLoader.loadMarkdowns();
+        //自动补充关键词元信息
+        List<Document> enrichDocuments = myKeywordEnrich.enrichDocuments(documentList);
+
         // 添加数据
-        simpleVectorStore.add(documentList);
+        simpleVectorStore.add(enrichDocuments);
         return simpleVectorStore;
     }
 }
