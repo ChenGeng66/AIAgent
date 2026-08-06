@@ -1,5 +1,7 @@
 ### CUSTOM ###
+tmp
 application-local.yml
+mcp-servers.json
 
 HELP.md
 target/
