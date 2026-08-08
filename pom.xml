@@ -98,6 +98,13 @@
             <version>1.19.1</version>
         </dependency>
 
+        <!-- Spring AI MCP 客户端 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-mcp-client-spring-boot-starter</artifactId>
+            <version>1.0.0-M6</version>
+        </dependency>
+
         <!-- iText PDF 生成 -->
         <dependency>
             <groupId>com.itextpdf</groupId>
@@ -115,11 +122,13 @@
         </dependency>
 
         <!-- Spring AI 向量存储 Advisor（RAG 检索增强） -->
+        <!--
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-advisors-vector-store</artifactId>
             <version>1.0.0-M6</version>
         </dependency>
+        -->
 
         <!-- 显式声明版本，修复 spring-ai-core 引入的 victools 版本冲突 -->
         <dependency>

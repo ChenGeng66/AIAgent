@@ -1,7 +1,7 @@
 spring:
   application:
-    name: yu-image-search-mcp-server
+    name: cg-image-search-mcp-server
   profiles:
-    active: stdio
+    active: sse, local
 server:
   port: 8127
