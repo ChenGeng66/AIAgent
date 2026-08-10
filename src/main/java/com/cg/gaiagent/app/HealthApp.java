@@ -15,6 +15,7 @@ import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
 
 import java.util.List;
 import java.util.Map;
@@ -74,6 +75,25 @@ public class HealthApp {
         log.info("content:{}", content);
         return content;
     }
+
+    /**
+     * AI基础对话（支持多轮对话记忆）-流式输出
+     */
+    public Flux<String> doChatByStream(String message, String chatId, String userId) {
+        // 前置权限校验
+        if (!checkPermission(userId)) {
+            return Flux.just("抱歉，您暂无权限使用此功能，请联系管理员开通权限。");
+        }
+
+        return chatClient
+                .prompt()
+                .user(message)
+                .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, chatId)
+                        .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10))
+                .stream()
+                .content();
+    }
+
 
     //定义一个报告类用于存放AI输出的内容
     record HealthReport(String title, List<String> suggestions) {

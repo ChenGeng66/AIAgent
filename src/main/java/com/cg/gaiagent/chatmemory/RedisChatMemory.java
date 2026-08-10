@@ -44,17 +44,26 @@ public class RedisChatMemory implements ChatMemory {
 
     @Override
     public void add(String conversationId, List<Message> messages) {
-        List<Message> all = getOrCreateConversation(conversationId);
-        all.addAll(messages);
-        saveConversation(conversationId, all);
+        try {
+            List<Message> all = getOrCreateConversation(conversationId);
+            all.addAll(messages);
+            saveConversation(conversationId, all);
+        } catch (Exception e) {
+            log.warn("Redis 不可用，对话记忆未保存: {}", e.getMessage());
+        }
     }
 
     @Override
     public List<Message> get(String conversationId, int lastN) {
-        List<Message> all = getOrCreateConversation(conversationId);
-        return all.stream()
-                .skip(Math.max(0, all.size() - lastN))
-                .toList();
+        try {
+            List<Message> all = getOrCreateConversation(conversationId);
+            return all.stream()
+                    .skip(Math.max(0, all.size() - lastN))
+                    .toList();
+        } catch (Exception e) {
+            log.warn("Redis 不可用，无法读取对话记忆: {}", e.getMessage());
+            return List.of();
+        }
     }
 
     @Override
