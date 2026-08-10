@@ -102,6 +102,18 @@ public class ToolCallAgent extends ReActAgent {
 
 
     /**
+     * 获取最后一次 think 的输出文本（用于流式输出分类）
+     */
+    public String getLastThinkOutput() {
+        if (toolCallChatResponse != null
+                && toolCallChatResponse.getResult() != null
+                && toolCallChatResponse.getResult().getOutput() != null) {
+            return toolCallChatResponse.getResult().getOutput().getText();
+        }
+        return "";
+    }
+
+    /**
      * 执行工具调用并处理结果
      *
      * @return 执行结果
