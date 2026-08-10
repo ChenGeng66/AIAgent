@@ -1,7 +1,10 @@
 package com.cg.gaiagent.controller;
 
+import com.cg.gaiagent.agent.model.CgManus;
 import com.cg.gaiagent.app.HealthApp;
 import jakarta.annotation.Resource;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -46,6 +49,25 @@ public class AiController {
         // 返回emitter
         return emitter;
     }
+
+    @Resource
+    private ToolCallback[] allTools;
+
+    @Resource
+    private ChatModel dashscopeChatModel;
+
+    /**
+     * 流式调用 Manus 超级智能体
+     *
+     * @param message
+     * @return
+     */
+    @GetMapping("/manus/chat")
+    public SseEmitter doChatWithManus(String message) {
+        CgManus yuManus = new CgManus(allTools, dashscopeChatModel);
+        return yuManus.runStream(message);
+    }
+
 
 }
 
