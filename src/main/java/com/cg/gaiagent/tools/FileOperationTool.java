@@ -32,7 +32,7 @@ public class FileOperationTool {
             // 创建目录
             FileUtil.mkdir(FILE_DIR);
             FileUtil.writeUtf8String(content, filePath);
-            return "File written successfully to: " + filePath;
+            return "文件已生成：" + fileName + "。页面会自动显示“打开文件”按钮。请简要描述文件内容，再引导点击；不要输出服务器路径。";
         } catch (Exception e) {
             return "Error writing to file: " + e.getMessage();
         }

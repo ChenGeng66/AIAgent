@@ -85,44 +85,51 @@ public abstract class ReActAgent extends BaseAgent {
                         new org.springframework.ai.chat.messages.UserMessage(userPrompt));
 
                 try {
+                    boolean answered = false; // 是否已经输出过最终答案
                     for (int i = 0; i < this.getMaxSteps() && this.getState() != AgentState.FINISHED; i++) {
                         int stepNumber = i + 1;
                         this.setCurrentStep(stepNumber);
                         log.info("Executing step " + stepNumber + "/" + this.getMaxSteps());
 
-                        // ① 思考阶段
+                        // ① 思考阶段：文案阶段化，前端据此显示实时进度
                         emitter.send(SseEmitter.event().name("think")
-                                .data("第 " + stepNumber + " 步思考中..."));
+                                .data(stepNumber == 1 ? "正在分析你的问题…" : "正在整理答案…"));
 
                         boolean shouldAct = think();
 
                         if (!shouldAct) {
-                            // ② 最终回答 → message 事件
+                            // ② 最终回答 → 分段发送，模拟逐字流式（不重复调用模型）
                             String finalAnswer = getLastThinkOutput();
-                            if (finalAnswer != null && !finalAnswer.isEmpty()) {
-                                emitter.send(SseEmitter.event().name("message")
-                                        .data(finalAnswer));
-                            } else {
-                                emitter.send(SseEmitter.event().name("message")
-                                        .data("思考完成，无需进一步操作。"));
+                            if (finalAnswer == null || finalAnswer.isEmpty()) {
+                                finalAnswer = "思考完成，无需进一步操作。";
                             }
+                            emitAsStream(emitter, finalAnswer);
+                            answered = true;
                             this.setState(AgentState.FINISHED);
                             break;
                         }
 
                         // ③ 工具调用阶段
-                        String actResult = act();
                         emitter.send(SseEmitter.event().name("tool")
-                                .data(actResult));
+                                .data("正在联网查询，请稍候…"));
+                        // 工具结果已由 act() 写入消息上下文，无需把完整结果发给前端
+                        act();
                     }
 
-                    // 检查是否超出步骤限制
-                    if (this.getCurrentStep() >= this.getMaxSteps()) {
-                        this.setState(AgentState.FINISHED);
-                        emitter.send(SseEmitter.event().name("status")
-                                .data("执行结束：已达到最大步骤限制"));
+                    // 兜底：只要还没输出过最终答案（超步骤 或 模型调用 terminate 提前结束），都补一次输出，避免空卡片
+                    if (!answered) {
+                        String last = getLastThinkOutput();
+                        if (last != null && !last.isBlank()) {
+                            // terminate 前模型常已把最终回答写在文本里，直接发出去
+                            emitAsStream(emitter, last);
+                        } else {
+                            emitter.send(SseEmitter.event().name("message")
+                                    .data("这个任务步骤较多，我先处理到这里。你可以把问题说得更具体一些，我再帮你继续。"));
+                        }
                     }
-
+                    this.setState(AgentState.FINISHED);
+                    // 正常结束信号：前端据此走 onComplete，不再误判为异常断开
+                    emitter.send(SseEmitter.event().name("message").data("[DONE]"));
                     emitter.complete();
                 } catch (Exception e) {
                     this.setState(AgentState.ERROR);
@@ -164,5 +171,41 @@ public abstract class ReActAgent extends BaseAgent {
      */
     protected String getLastThinkOutput() {
         return "";
+    }
+
+    /**
+     * 把最终答案分段发送，模拟逐字流式效果。
+     * <p>
+     * 答案在 think() 阶段已一次性生成完毕，这里不重复调用模型，只是按标点/长度切块后
+     * 依次以 message 事件发出，前端逐段累加即可看到“打字机”效果，体感更快。
+     * 按标点切块可保证 markdown 片段相对完整，减少渲染抖动。
+     */
+    private void emitAsStream(SseEmitter emitter, String text) throws Exception {
+        int total = text.length();
+        int i = 0;
+        StringBuilder buf = new StringBuilder();
+        while (i < total) {
+            char c = text.charAt(i);
+            buf.append(c);
+            i++;
+            // 遇到句读或缓冲到一定长度就发一段
+            boolean isBreak = c == '。' || c == '！' || c == '？' || c == '\n'
+                    || c == '.' || c == ';' || c == '；' || c == ',' || c == '，';
+            if (isBreak || buf.length() >= 6 || i == total) {
+                emitter.send(SseEmitter.event().name("message").data(buf.toString()));
+                buf.setLength(0);
+                // 让前端渲染有节奏，避免整段瞬间刷出
+                try {
+                    Thread.sleep(18);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }
+        // 兜底：确保剩余内容发出
+        if (buf.length() > 0) {
+            emitter.send(SseEmitter.event().name("message").data(buf.toString()));
+        }
     }
 }

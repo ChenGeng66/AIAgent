@@ -1,0 +1,78 @@
+# ============================================================
+# 生产环境配置 —— 微信云托管
+# 由 application.yml + application-local.yml 合并后按生产要求调整而来
+#
+# 激活方式（二选一，推荐第一种）：
+#   1. 在云托管「服务设置 → 环境变量」中配置 SPRING_PROFILES_ACTIVE=prod
+#      环境变量优先级高于 application.yml 里的 spring.profiles.active，原文件不用动
+#   2. 直接把 application.yml 中的 spring.profiles.active 改为 prod
+#
+# 本文件全部用 ${} 占位符引用密钥，不含明文，可以提交到仓库
+# ============================================================
+
+spring:
+  application:
+    name: g-ai-agent
+
+  # ---- Redis：替换原内网地址 192.168.100.128 ----
+  # HealthApp.checkPermission() 每次对话都会查 permission:user:{userId}，
+  # 这里填云托管 Redis 的内网地址；加 timeout 是为了 Redis 不可达时快速走降级放行，避免请求挂死
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3000ms
+
+  # ---- 与 application-local.yml 一致，只是密钥全部改由云托管环境变量提供 ----
+  ai:
+    dashscope:
+      api-key: ${DASHSCOPE_API_KEY}
+      chat:
+        options:
+          model: qwen-turbo
+      connection:
+        connect-timeout: 60s
+        read-timeout: 300s
+    search:
+      api-key: ${SEARCH_API_KEY}
+    # ---- MCP 客户端：临时关闭 ----
+    # 原先走 stdio 拉起 npx(@amap/amap-maps-mcp-server) 和 cg-image-search-mcp-server 的 jar，
+    # 上云先停掉，省去额外部署一个 jar 包。
+    #
+    # 配套改动（已同步完成，恢复时需一起还原）：
+    #   1. HealthApp.java 中的 ToolCallbackProvider 字段、导入与 doChatWithMcp() 方法已注释
+    #      —— MCP 关闭后容器里没有该类型的 Bean，@Resource 会抛 NoSuchBeanDefinitionException
+    #   2. HealthAppTest.java 中对应的 doChatWithMcp() 测试方法已注释
+    #      —— -DskipTests 只跳过执行、不跳过测试代码编译
+#    mcp:
+#      client:
+#        enabled: true
+#        transport: stdio
+#        configuration-json: classpath:mcp-servers.json
+
+# ---- Pexels 图片搜索 key（图片工具已改为 Pexels 直链，不再走 searchapi.io 搜图）----
+pexels:
+  api-key: ${PEXELS_API_KEY}
+
+# ---- 端口：云托管要求容器监听 80，必须与服务设置里填的端口一致 ----
+server:
+  port: 80
+  servlet:
+    context-path: /api
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+
+# Knife4j 增强配置
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn

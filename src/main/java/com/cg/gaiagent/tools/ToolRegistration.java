@@ -12,10 +12,14 @@ public class ToolRegistration {
     @Value("${spring.ai.search.api-key}")
     private String searchApiKey;
 
+    @Value("${pexels.api-key}")
+    private String pexelsApiKey;
+
     @Bean
     public ToolCallback[] allTools() {
         FileOperationTool fileOperationTool = new FileOperationTool();
         WebSearchTool webSearchTool = new WebSearchTool(searchApiKey);
+        ImageSearchTool imageSearchTool = new ImageSearchTool(pexelsApiKey);
         WebScrapingTool webScrapingTool = new WebScrapingTool();
         ResourceDownloadTool resourceDownloadTool = new ResourceDownloadTool();
         TerminalOperationTool terminalOperationTool = new TerminalOperationTool();
@@ -25,6 +29,7 @@ public class ToolRegistration {
         return ToolCallbacks.from(
                 fileOperationTool,
                 webSearchTool,
+                imageSearchTool,
                 webScrapingTool,
                 resourceDownloadTool,
                 terminalOperationTool,

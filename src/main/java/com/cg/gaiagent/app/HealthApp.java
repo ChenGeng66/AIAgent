@@ -11,7 +11,8 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.tool.ToolCallback;
-import org.springframework.ai.tool.ToolCallbackProvider;
+// MCP 上云临时关闭，对应的 ToolCallbackProvider 字段与方法已注释
+// import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -215,30 +216,37 @@ public class HealthApp {
         return content;
     }
 
-    //AI调用mcp服务
-    @Resource
-    private ToolCallbackProvider toolCallbackProvider;
-
-    /**
-     * AI健康报告功能（调用MCP服务）
-     * @param message
-     * @param chatId
-     * @return
-     */
-    public String doChatWithMcp(String message, String chatId) {
-        ChatResponse response = chatClient
-                .prompt()
-                .system("你是AI助手，拥有多种MCP服务工具。优先直接使用工具完成任务，不要反问用户，不要追问。")
-                .user(message)
-                .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, chatId)
-                        .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10))
-                .tools(toolCallbackProvider)
-                .call()
-                .chatResponse();
-        String content = response.getResult().getOutput().getText();
-        log.info("content: {}", content);
-        return content;
-    }
+    // ==================== MCP 相关：上云临时关闭 ====================
+    // 生产环境不部署 cg-image-search-mcp-server 的 jar，也不走 stdio 拉起子进程，
+    // 因此 spring.ai.mcp.client 已在 application-prod.yml 中注释掉。
+    // 依赖注入的字段必须一并注释，否则 MCP 关闭后容器里没有 ToolCallbackProvider Bean，
+    // @Resource 会在启动时抛 NoSuchBeanDefinitionException。
+    // 恢复时连同 application-prod.yml 中的 mcp 配置一起取消注释即可。
+    //
+    // //AI调用mcp服务
+    // @Resource
+    // private ToolCallbackProvider toolCallbackProvider;
+    //
+    // /**
+    //  * AI健康报告功能（调用MCP服务）
+    //  * @param message
+    //  * @param chatId
+    //  * @return
+    //  */
+    // public String doChatWithMcp(String message, String chatId) {
+    //     ChatResponse response = chatClient
+    //             .prompt()
+    //             .system("你是AI助手，拥有多种MCP服务工具。优先直接使用工具完成任务，不要反问用户，不要追问。")
+    //             .user(message)
+    //             .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, chatId)
+    //                     .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10))
+    //             .tools(toolCallbackProvider)
+    //             .call()
+    //             .chatResponse();
+    //     String content = response.getResult().getOutput().getText();
+    //     log.info("content: {}", content);
+    //     return content;
+    // }
 
 
 
